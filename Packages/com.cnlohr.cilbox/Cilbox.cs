@@ -248,7 +248,7 @@ namespace Cilbox
 					if( ( steps & 0x3f ) == 0 )
 					{
 						long now = System.Diagnostics.Stopwatch.GetTimestamp();
-						if( now > box.interpreterAccountingDropDead )
+						if( box.CheckTimeout(now) )
 						{
 							box.interpreterAccountingCumulitiveTicks = now + box.timeoutLengthUs * box.interpreterTicksInUs - box.interpreterAccountingDropDead;
 							cont = false;
@@ -2273,6 +2273,8 @@ spiperf.End();
 		[HideInInspector] public long interpreterAccountingCumulitiveTicks = 0;
 		[HideInInspector] public long interpreterInstructionsCount = 0;
 		[HideInInspector] public long interpreterTicksInUs = System.Diagnostics.Stopwatch.Frequency / 1000000;
+		private long previousTimeoutTimestamp = long.MinValue;
+		private long lastTimeoutTimestamp = long.MinValue;
 
 		public long usSpentLastFrame = 0;
 
@@ -2597,6 +2599,23 @@ spiperf.End();
 			return null;
 		}
 
+		internal bool CheckTimeout( long now )
+		{
+			if( now <= interpreterAccountingDropDead ) return false;
+
+			// The current trip and the two previous trips must fit in a rolling minute.
+			bool timedOut = previousTimeoutTimestamp != long.MinValue &&
+				now - previousTimeoutTimestamp < 60 * System.Diagnostics.Stopwatch.Frequency;
+			previousTimeoutTimestamp = lastTimeoutTimestamp;
+			lastTimeoutTimestamp = now;
+			if( timedOut ) return true;
+
+			// Forgive the elapsed wall time and give this invocation a fresh budget.
+			interpreterAccountingCumulitiveTicks = 0;
+			interpreterAccountingDropDead = now + timeoutLengthUs * interpreterTicksInUs;
+			return false;
+		}
+
 		public bool InterpreterEntry( CilboxMethod m )
 		{
 			// Use of Monitor.Lock's here slows the whole emulator down by about 8%
@@ -2627,7 +2646,7 @@ spiperf.End();
 			}
 			else
 			{
-				if( now > interpreterAccountingDropDead )
+				if( CheckTimeout(now) )
 				{
 					interpreterAccountingCumulitiveTicks = now + timeoutLengthUs * interpreterTicksInUs - interpreterAccountingDropDead;
 					--interpreterAccountingDepth;
