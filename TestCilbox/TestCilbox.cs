@@ -669,6 +669,7 @@ namespace TestCilbox
 			};
 
 			ValidateNegativeFieldsObjectIndex();
+			ValidateTimeoutStrikes();
 
 			GameObject go = new GameObject("MyObjectToProxy");
 			TestCilboxBehaviour b = go.CreateComponent<TestCilboxBehaviour>();
@@ -1299,6 +1300,66 @@ namespace TestCilbox
 			Validator.Validate("CustomMethodByName Result", "5");
 
 			return -1 * Validator.NumValidationErrors();
+		}
+
+		private static void ValidateTimeoutStrikes()
+		{
+			long second = System.Diagnostics.Stopwatch.Frequency;
+			var cases = new[]
+			{
+				("No repeat strike before deadline", new long[] { 1, 1, 1, 2, 3 }, new[] { false, false, false, false, true }),
+				("Rolling timeout window", new long[] { 1, 41, 62, 63 }, new[] { false, false, false, true }),
+				("Timeout at 60 second boundary", new long[] { 1, 31, 61, 62 }, new[] { false, false, false, true }),
+				("Expired timeout strikes", new long[] { 1, 2, 600, 601, 602 }, new[] { false, false, false, false, true }),
+				("Long stall counts once", new long[] { 600, 600, 601, 602 }, new[] { false, false, false, true }),
+				("History after third strike", new long[] { 1, 2, 3, 61, 62 }, new[] { false, false, true, true, true }),
+			};
+			foreach( var (name, times, expected) in cases )
+			{
+				var box = new CilboxTester { interpreterAccountingCumulitiveTicks = second };
+				for( int i = 0; i < times.Length; i++ )
+				{
+					string key = $"{name} #{i + 1}";
+					Validator.Set(key, box.CheckTimeout(times[i] * second).ToString());
+					Validator.Validate(key, expected[i].ToString());
+				}
+				Validator.Set(name + " forgiven accounting", box.interpreterAccountingCumulitiveTicks.ToString());
+				Validator.Validate(name + " forgiven accounting", "0");
+			}
+
+			// Exercise both real timeout paths with a tiny method: 64 nops, then ret.
+			foreach( bool nested in new[] { false, true } )
+			{
+				var box = new CilboxTester();
+				var proxy = new Cilbox.CilboxProxy { box = box };
+				byte[] body = new byte[65];
+				body[64] = 0x2a;
+				var method = new CilboxMethod();
+				method.Load(new CilboxClass { box = box, className = "TimeoutTest" }, new SerializedMethod
+				{
+					methodName = "Run", fullSignature = "Void Run()", isStatic = true, isVoid = true,
+					body = body, locals = Array.Empty<SerializedField>(), parameters = Array.Empty<SerializedField>(),
+					exceptionHandlers = Array.Empty<SerializedExceptionHandler>()
+				});
+				for( int strike = 1; strike <= 3; strike++ )
+				{
+					// Simulate a stall without sleeping or relying on machine speed.
+					box.interpreterAccountingCumulitiveTicks = box.timeoutLengthUs * box.interpreterTicksInUs + second;
+					bool timedOut = false;
+					try
+					{
+						if( nested ) box.InterpreterEntry(method);
+						try { method.Interpret(proxy, Array.Empty<object>()); }
+						finally { if( nested ) box.InterpreterExit(); }
+					}
+					catch( CilboxException ) { timedOut = true; }
+					string key = $"{(nested ? "Nested" : "Opcode")} timeout strike {strike}";
+					Validator.Set(key, timedOut.ToString());
+					Validator.Validate(key, (strike == 3).ToString());
+					Validator.Set(key + " depth", box.interpreterAccountingDepth.ToString());
+					Validator.Validate(key + " depth", "0");
+				}
+			}
 		}
 
 		private static void ValidateNegativeFieldsObjectIndex()
