@@ -765,6 +765,34 @@ namespace TestCilbox
 			double negDoubleInfinity = double.NegativeInfinity;
 			Validator.Set("NegDoubleInfinity", (-negDoubleInfinity).ToString(CultureInfo.InvariantCulture));
 
+			uint topBit = 0x80000001u;
+			Validator.Set("UintShr", (topBit >> 4).ToString());
+			Validator.Set("UintToUlong", ((ulong)topBit).ToString());
+
+			uint[] uints = new uint[] { 0xFFFFFFF6u };
+			Validator.Set("UintShlShr", ((uints[0] << 8) >> 8).ToString());
+			Validator.Set("UintAsIntToLong", ((long)(int)uints[0]).ToString());
+			Validator.Set("UintAsIntDiv", ((int)uints[0] / 3).ToString());
+			Validator.Set("UintAsIntRem", ((int)uints[0] % 3).ToString());
+			Validator.Set("UintAsIntLess", (int)uints[0] < 5 ? "True" : "False");
+			Validator.Set("UintLess", uints[0] < 5 ? "True" : "False");
+			Validator.Set("UintAsIntToDouble", ((double)(int)uints[0]).ToString());
+			Validator.Set("UintToDouble", ((double)uints[0]).ToString());
+
+			ulong[] ulongs = new ulong[] { 0xFFFFFFFFFFFFFFF6ul };
+			Validator.Set("UlongShr", (ulongs[0] >> 36).ToString());
+			Validator.Set("UlongAsLongDiv", ((long)ulongs[0] / 3).ToString());
+			Validator.Set("UlongAsLongRem", ((long)ulongs[0] % 3).ToString());
+			Validator.Set("UlongAsLongLess", (long)ulongs[0] < 5 ? "True" : "False");
+			Validator.Set("UlongAsLongToDouble", ((double)(long)ulongs[0]).ToString());
+
+			bool[] bools = new bool[2];
+			bools[1] = true;
+			Validator.Set("BoolArrayStore", bools[1] && !bools[0] ? "True" : "False");
+			sbyte[] sbytes = new sbyte[2];
+			sbytes[1] = -5;
+			Validator.Set("SbyteArrayStore", ((int)sbytes[1]).ToString());
+
 			Validator.Set("DelegateFunc0", TestUtil.CallFunc0(DelegateZero).ToString());
 			Validator.Set("DelegateFunc1", TestUtil.CallFunc1(DelegateDouble, 21).ToString());
 			Validator.Set("DelegateFunc2", TestUtil.CallFunc2(DelegateJoin, 1, 2));

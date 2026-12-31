@@ -54,6 +54,7 @@ namespace TestCilbox
 			"System.NullReferenceException",
 			"System.Numerics.Vector2",
 			"System.Object",
+			"System.SByte",
 			"System.Single",
 			"System.String",
 			"System.TimeSpan",
@@ -1227,6 +1228,24 @@ namespace TestCilbox
 			Validator.Validate("NegDouble", "-0.1");
 			Validator.Validate("NegDoubleNan", "NaN");
 			Validator.Validate("NegDoubleInfinity", "Infinity");
+
+			Validator.Validate("UintShr", "134217728");
+			Validator.Validate("UintToUlong", "2147483649");
+			Validator.Validate("UintShlShr", "16777206");
+			Validator.Validate("UintAsIntToLong", "-10");
+			Validator.Validate("UintAsIntDiv", "-3");
+			Validator.Validate("UintAsIntRem", "-1");
+			Validator.Validate("UintAsIntLess", "True");
+			Validator.Validate("UintLess", "False");
+			Validator.Validate("UintAsIntToDouble", "-10");
+			Validator.Validate("UintToDouble", "4294967286");
+			Validator.Validate("UlongShr", "268435455");
+			Validator.Validate("UlongAsLongDiv", "-3");
+			Validator.Validate("UlongAsLongRem", "-1");
+			Validator.Validate("UlongAsLongLess", "True");
+			Validator.Validate("UlongAsLongToDouble", "-10");
+			Validator.Validate("BoolArrayStore", "True");
+			Validator.Validate("SbyteArrayStore", "-5");
 
 			Validator.Validate("DelegateFunc0", "11");
 			Validator.Validate("DelegateFunc1", "42");
