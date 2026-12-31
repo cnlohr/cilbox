@@ -704,6 +704,7 @@ spiperf.Begin();
 						switch( promoted )
 						{
 						case StackType.Sbyte: case StackType.Short: case StackType.Int:
+						case StackType.Byte: case StackType.Ushort: case StackType.Uint:
 							switch( iop )
 							{
 							case 0: if( sa.i == sb.i ) pc += joffset; break;
@@ -717,33 +718,7 @@ spiperf.Begin();
 							case 8: if( sa.u <= sb.u ) pc += joffset; break;
 							case 9: if( sa.u <  sb.u ) pc += joffset; break;
 							} break;
-						case StackType.Byte: case StackType.Ushort: case StackType.Uint:
-							switch( iop )	{
-							case 0: if( sa.u == sb.u ) pc += joffset; break;
-							case 1: if( sa.u >= sb.u ) pc += joffset; break;
-							case 2: if( sa.u >  sb.u ) pc += joffset; break;
-							case 3: if( sa.u <= sb.u ) pc += joffset; break;
-							case 4: if( sa.u <  sb.u ) pc += joffset; break;
-							case 5: if( sa.u != sb.u ) pc += joffset; break;
-							case 6: if( sa.u >= sb.u ) pc += joffset; break;
-							case 7: if( sa.u >  sb.u ) pc += joffset; break;
-							case 8: if( sa.u <= sb.u ) pc += joffset; break;
-							case 9: if( sa.u <  sb.u ) pc += joffset; break;
-							} break;
-						case StackType.Ulong:
-							switch( iop )	{
-							case 0: if( sa.e == sb.e ) pc += joffset; break;
-							case 1: if( sa.e >= sb.e ) pc += joffset; break;
-							case 2: if( sa.e >  sb.e ) pc += joffset; break;
-							case 3: if( sa.e <= sb.e ) pc += joffset; break;
-							case 4: if( sa.e <  sb.e ) pc += joffset; break;
-							case 5: if( sa.e != sb.e ) pc += joffset; break;
-							case 6: if( sa.e >= sb.e ) pc += joffset; break;
-							case 7: if( sa.e >  sb.e ) pc += joffset; break;
-							case 8: if( sa.e <= sb.e ) pc += joffset; break;
-							case 9: if( sa.e <  sb.e ) pc += joffset; break;
-							} break;
-						case StackType.Long:
+						case StackType.Long: case StackType.Ulong:
 							switch( iop )	{
 							case 0: if( sa.l == sb.l ) pc += joffset; break;
 							case 1: if( sa.l >= sb.l ) pc += joffset; break;
@@ -858,20 +833,14 @@ spiperf.Begin();
 								switch (promoted)
 								{
 									case StackType.Int:
+									case StackType.Uint:
 										if (sb.i == 0) { interpretedThrow(pc - 1, new DivideByZeroException()); break; }
 										stackBuffer[sp].LoadInt(sa.i / sb.i);
 										break;
-									case StackType.Uint:
-										if (sb.u == 0) { interpretedThrow(pc - 1, new DivideByZeroException()); break; }
-										stackBuffer[sp].LoadUint(sa.u / sb.u);
-										break;
 									case StackType.Long:
+									case StackType.Ulong:
 										if (sb.l == 0) { interpretedThrow(pc - 1, new DivideByZeroException()); break; }
 										stackBuffer[sp].LoadLong(sa.l / sb.l);
-										break;
-									case StackType.Ulong:
-										if (sb.e == 0) { interpretedThrow(pc - 1, new DivideByZeroException()); break; }
-										stackBuffer[sp].LoadUlong(sa.e / sb.e);
 										break;
 									case StackType.Float:
 										// Floating point division returns Infinity/NaN, does not throw.
@@ -909,20 +878,14 @@ spiperf.Begin();
 								switch( promoted )
 								{
 									case StackType.Int:
+									case StackType.Uint:
 										if (sb.i == 0) { interpretedThrow(pc - 1, new DivideByZeroException()); break; }
 										stackBuffer[sp].LoadInt(sa.i % sb.i);
 										break;
-									case StackType.Uint:
-										if (sb.u == 0) { interpretedThrow(pc - 1, new DivideByZeroException()); break; }
-										stackBuffer[sp].LoadUint(sa.u % sb.u);
-										break;
 									case StackType.Long:
+									case StackType.Ulong:
 										if (sb.l == 0) { interpretedThrow(pc - 1, new DivideByZeroException()); break; }
 										stackBuffer[sp].LoadLong(sa.l % sb.l);
-										break;
-									case StackType.Ulong:
-										if (sb.e == 0) { interpretedThrow(pc - 1, new DivideByZeroException()); break; }
-										stackBuffer[sp].LoadUlong(sa.e % sb.e);
 										break;
 									default: throw new CilboxInterpreterRuntimeException($"Unexpected rem instruction behavior {promoted}", parentClass.className, methodName, pc);
 								} break;
@@ -964,7 +927,7 @@ spiperf.Begin();
 								case StackType.Ulong: stackBuffer[sp].LoadLongType( sa.l >> sb.i, promoted ); break;
 								}
 								break;
-							case 12: stackBuffer[sp].LoadUlongType( sa.e >> sb.i, promoted ); break; // shr.un
+							case 12: stackBuffer[sp].LoadUlongType( sa.type <= StackType.Uint ? sa.u >> sb.i : sa.e >> sb.i, promoted ); break; // shr.un
 						}
 						break;
 					}
@@ -994,14 +957,15 @@ spiperf.Begin();
 					case 0x67: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadSByte( ((se.type < StackType.Float) ? (sbyte)se.u  : (sbyte)se.CoerceToObject(typeof(sbyte)))  ); break; } // conv.i1
 					case 0x68: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadShort( ((se.type < StackType.Float) ? (short)se.i  : (short)se.CoerceToObject(typeof(short)))  ); break; } // conv.i2
 					case 0x69: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadInt(   ((se.type < StackType.Float) ? (int)se.i    : (int)se.CoerceToObject(typeof(int)))      ); break; } // conv.i4
-					case 0x6A: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadLong(  ( se.type <= StackType.Int ? (long)se.i   : se.type == StackType.Uint ? (long) se.u   : se.type == StackType.Long ? (long)se.l   : se.type == StackType.Ulong ? (long)se.e   : (long)se.CoerceToObject(typeof(long)))    ); break; } // conv.i8
-					case 0x6B: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadFloat( ( se.type <= StackType.Int ? (float)se.i  : se.type == StackType.Uint ? (float) se.u  : se.type == StackType.Long ? (float)se.l  : se.type == StackType.Ulong ? (float)se.e  : se.type == StackType.Double ? (float)se.d : (float)se.CoerceToObject(typeof(float)))  ); break; } // conv.r4
-					case 0x6C: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadDouble(( se.type <= StackType.Int ? (double)se.i : se.type == StackType.Uint ? (double) se.u : se.type == StackType.Long ? (double)se.l : se.type == StackType.Ulong ? (double)se.e : se.type == StackType.Float ? (double)se.f : (double)se.CoerceToObject(typeof(double)))); break; } // conv.r8
+					case 0x6A: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadLong(  ( se.type <= StackType.Uint ? (long)se.i  : se.type == StackType.Long ? (long)se.l   : se.type == StackType.Ulong ? (long)se.e   : (long)se.CoerceToObject(typeof(long)))    ); break; } // conv.i8
+					case 0x6B: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadFloat( ( se.type <= StackType.Uint ? (float)se.i  : se.type <= StackType.Ulong ? (float)se.l  : se.type == StackType.Double ? (float)se.d : (float)se.CoerceToObject(typeof(float)))  ); break; } // conv.r4
+					case 0x6C: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadDouble(( se.type <= StackType.Uint ? (double)se.i : se.type <= StackType.Ulong ? (double)se.l : se.type == StackType.Float ? (double)se.f : (double)se.CoerceToObject(typeof(double)))); break; } // conv.r8
 					case 0x6D: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadUint(  ((se.type < StackType.Float) ?(uint)se.u    : (uint)se.CoerceToObject(typeof(uint)))      ); break; } // conv.u4
-					case 0x6E: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadUlong( ( se.type <= StackType.Int ? (ulong)se.i   : se.type == StackType.Uint ? (ulong)se.u  : se.type == StackType.Long ? (ulong)se.l  : se.type == StackType.Ulong ? (ulong)se.e  : (ulong)se.CoerceToObject(typeof(ulong)))); break; } // conv.u8
+					case 0x6E: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadUlong( ( se.type <= StackType.Uint ? (ulong)se.u : se.type == StackType.Long ? (ulong)se.l  : se.type == StackType.Ulong ? (ulong)se.e  : (ulong)se.CoerceToObject(typeof(ulong)))); break; } // conv.u8
+					case 0x76: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadDouble(( se.type <= StackType.Uint ? (double)se.u : se.type <= StackType.Ulong ? (double)se.e : (double)se.CoerceToObject(typeof(double)))); break; } // conv.r.un
 					case 0xD1: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadUshort(((se.type < StackType.Float) ? (ushort)se.u : (ushort)se.CoerceToObject(typeof(ushort)))); break; } // conv.u2
 					case 0xD2: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadByte(  ((se.type < StackType.Float) ? (byte)se.u   : (byte)se.CoerceToObject(typeof(byte)))    ); break; } // conv.u1
-					case 0xD3: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadNint(  ( se.type <= StackType.Int ? (nint)se.i    : se.type == StackType.Uint ? (nint)se.u   : se.type == StackType.Long ? (nint)se.l  : se.type == StackType.Ulong ? (nint)se.e  : (nint)Convert.ToInt64(se.CoerceToObject(typeof(long)))) ); break; } // conv.i
+					case 0xD3: { StackElement se = stackBuffer[sp]; stackBuffer[sp].LoadNint(  ( se.type <= StackType.Uint ? (nint)se.i   : se.type == StackType.Long ? (nint)se.l  : se.type == StackType.Ulong ? (nint)se.e  : (nint)Convert.ToInt64(se.CoerceToObject(typeof(long)))) ); break; } // conv.i
 
 					case 0x72:
 					{
@@ -1418,7 +1382,12 @@ spiperf.Begin();
 						// arrays (signedness variants like int[]/uint[], enum arrays as their underlying
 						// type), so they need no per-array-type handling.
 						case 0: stackBuffer[sp].LoadSByte( ((sbyte[])arr)[index] ); break; // ldelem.i1
-						case 1: stackBuffer[sp].LoadByte( ((byte[])arr)[index] ); break; // ldelem.u1
+						case 1: // ldelem.u1 (used for Boolean/Byte element arrays; bool[] does not cast to byte[])
+							if( arr is bool[] boolArr )
+								stackBuffer[sp].LoadLongType( boolArr[index] ? 1 : 0, StackType.Boolean );
+							else
+								stackBuffer[sp].LoadByte( ((byte[])arr)[index] );
+							break;
 						case 2: stackBuffer[sp].LoadShort( ((short[])arr)[index] ); break; // ldelem.i2
 						case 3: // ldelem.u2 (used for UInt16/Char element arrays; char[] does not cast to ushort[])
 							if( arr is char[] charArr )
@@ -1510,7 +1479,14 @@ spiperf.Begin();
 						switch( b - 0x9b )
 						{
 						case 0: asArr.SetValue( (nint)valSE.l, index ); break; // stelem.i
-						case 1: asArr.SetValue( (byte)(SByte)valSE.i, index ); break; // stelem.i1
+						case 1: // stelem.i1 (used for Boolean/SByte/Byte element arrays)
+							if( arrSE.o is bool[] boolArr )
+								boolArr[index] = valSE.b;
+							else if( arrSE.o is sbyte[] sbyteArr )
+								sbyteArr[index] = (sbyte)valSE.i;
+							else
+								((byte[])asArr)[index] = (byte)valSE.u;
+							break;
 						case 2: // stelem.i2 (used for Int16/UInt16/Char element arrays)
 							if( arrSE.o is ushort[] ushortArr )
 								ushortArr[index] = (ushort)valSE.u;
